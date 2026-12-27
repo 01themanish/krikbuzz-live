@@ -11,7 +11,7 @@
     "test": "npm test -w server",
     "start": "npm start -w server",
     "format": "prettier --write \"client/src/**/*.{js,jsx,css}\" \"server/{src,tests,scripts}/**/*.js\"",
-    "test:core": "node --test server/tests/scoring.js"
+    "test:core": "node --test server/tests/scoring.js server/tests/environment.js"
   },
   "devDependencies": {
     "concurrently": "^9.1.2",

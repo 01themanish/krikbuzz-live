@@ -6,7 +6,7 @@
     "dev": "node --watch src/server.js",
     "start": "node src/server.js",
     "seed": "node scripts/admin.js",
-    "test": "node --test tests/scoring.js && vitest run",
+    "test": "node --test tests/scoring.js tests/environment.js && vitest run",
     "load": "node scripts/load.js",
     "check:ui": "node scripts/browser-check.js",
     "check:gemini": "node scripts/gemini-check.js"
