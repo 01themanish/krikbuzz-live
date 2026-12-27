@@ -2,7 +2,7 @@
 
 A continuously simulated India–Australia T20 match centre by Manish Kumar. The team names and venue establish the setting. Player rosters and all deliveries are fictional. Watch without an account, or sign in for next-over predictions, moderated chat and grounded match questions.
 
-**Release status** — Source and deployment configuration only. No deployment or credentials. Seven Node tests run locally. The integration, load, browser, Gemini and infrastructure checks listed below remain release gates. A production build and dependency lockfile have not been generated.
+**Local verification** — The production build compiled. All 12 Node tests and 14 integration tests passed with isolated MongoDB and Redis. A local run delivered 20 balls to 50 WebSocket clients each, with zero missing, duplicate or out-of-order events. Local p95 was 26 ms and maximum latency was 44 ms. Hosted latency, live Gemini, device push and microphone input still need verification.
 
 ## System
 
@@ -33,7 +33,7 @@ flowchart LR
 
 Use Node 24, npm workspaces, MongoDB with replica-set transactions and Redis with Lua, Pub/Sub and BullMQ support. The server and client run on the host. The following commands are for an authorized setup. Installation and Compose may download packages or images.
 
-1. From the root run `npm install`. Review and commit the generated package-lock.json before release. Use `npm ci` on subsequent clean installs.
+1. Run `npm ci` from the root to install the versions in package-lock.json.
 2. For local data services run `docker compose up -d --wait`. The Mongo health check initializes a single node named rs0. Services bind to loopback and store data in named volumes. Use `docker compose down` to stop them. Stop any other process using ports 27017 or 6379 first. Never expose this unauthenticated development stack publicly.
 3. Copy server/.env.example to server/.env and client/.env.example to client/.env. Supply private values outside version control. No files containing active secrets are included.
 4. Run `npm run dev`. Open http://localhost:5173 and check http://localhost:5000/api/health. On macOS, if port 5000 is busy, change PORT and both client URLs together. The demo initializes automatically. No fans need to be connected.
@@ -57,6 +57,18 @@ Set VITE_API_URL to the API base ending in /api and VITE_WS_URL to the socket en
 
 ## Verification
 
+### Local tests without cloud credentials
+
+Docker Desktop must be running with the mongo:8 and redis:7 images already cached. These commands use a separate Compose project with loopback ports 37187 and 16387.
+
+```sh
+docker compose -p krikbuzz-live-qa -f docker-compose.yml -f compose.test.yaml up -d --wait --pull never --no-build
+npm run test:local
+docker compose -p krikbuzz-live-qa -f docker-compose.yml -f compose.test.yaml stop
+```
+
+The test runner ignores local .env files and uses an ephemeral signing key. Two WebSocket hubs exchange messages via Redis within one test process. A BullMQ worker recovers pending jobs and checks three highlights for each innings using fallback text. Gemini calls are mocked. For a hosted release, also test two separate processes and the actual model.
+
 | Command from repository root | Scope |
 | --- | --- |
 | `node --test server/tests/scoring.js` | No packages needed. Cricket invariants over 10,000 generated balls, state restoration, points, grounded facts, replay buffering and retry policy. |
@@ -76,11 +88,17 @@ Also check authenticated prediction settlement, chat rejection, session expiry, 
 3. On Vercel use client as the Vite root, npm workspaces, the client build script and dist output. client/vercel.json supplies SPA rewrites and response headers. Supply the actual HTTPS API and WSS endpoint as build-time variables. Verify CORS and WebSocket origin against the final hostname.
 4. Smoke-test the public route, authentication, replay and chat. Confirm that the sequence advances during an interval with no viewers. Keep alerting on stale scores, failed jobs, Gemini quota, rate-limit errors and database latency. The server uses driver reconnection for temporary outages. Configure process restart for startup failures.
 
-No cloud services have been created. These instructions describe a deployment target, not an observed deployment.
+Deployment has not been verified. After changing Redis channels or queue names, update all backend replicas together so they share the same namespace.
 
 ## Screenshots
 
-The browser check writes local screenshots under docs/screenshots, named by device, theme and route. No verified screenshots are included yet.
+Chrome checked ten public routes at 375, 820 and 1440 pixels in light and dark themes. Mobile offline scorecard reload and reconnection passed in both themes. The separate signed-in mobile walkthrough covered signup, logout, login, the fan role guard, a fallback match answer and prediction history.
+
+![Desktop home page in light mode](docs/screenshots/desktop-light-home.png)
+
+<img src="docs/screenshots/mobile-dark-match.png" alt="Mobile match centre in dark mode" width="375">
+
+Fresh captures go to the ignored .cache/screenshots folder. Set CHECK_OFFLINE=1 with UI_ORIGIN pointing at the locally served production build to include offline recovery checks.
 
 ## Limits and future work
 
