@@ -6,6 +6,7 @@
     "client"
   ],
   "scripts": {
+    "predev": "node server/scripts/check-ports.js",
     "dev": "concurrently -k 'npm run dev -w server' 'npm run dev -w client'",
     "build": "npm run build -w client",
     "test": "npm test -w server",
