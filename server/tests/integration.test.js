@@ -174,6 +174,32 @@ describe('predictions and recovery', ()=>{
     });
     expect((await request(app).get(base + '/leaderboard')).body[0].points).toBe(10);
   });
+  it('rejects a first-time pick after a no-ball and voids an unplayed over', async () => {
+    await tick(true, 'Nb');
+    await post('/predictions', pick).expect(409);
+    await post('/predictions', {...pick,over:2}).expect(200);
+    for (let i = 0; i < 5; i++) await tick(true, '0');
+    for (let i = 0; i < 2; i++) await tick(true, 'W');
+    await post('/predictions', {...pick,over:3}).expect(200);
+    for (let i = 0; i < 8; i++) await tick(true, 'W');
+    expect((await snapshot()).matchStatus).toBe('break');
+    // During the chase one hit wins before the predicted second over can start.
+    await post('/predictions', {...pick,innings:2,over:1,bucket:'0-5'}).expect(200);
+    await tick(true, '0');
+    await post('/predictions', {...pick,innings:2,over:2}).expect(200);
+    await tick(true, '4');
+    const picks = await Prediction.find({matchCycleId:(await snapshot()).matchCycleId,innings:2}).sort({over:1});
+    expect(picks[0]).toMatchObject({status:'settled',actualRuns:4,points:10});
+    expect(picks[1].status).toBe('void');
+    expect(picks[1].points).toBeUndefined();
+  });
+  it('allows only one of two schedulers to claim a due delivery', async () => {
+    const other = simulator(publish, enqueue, async () => {});
+    const committed = (await Promise.all([tick(false,'1'),other(false,'4')])).filter(Boolean);
+    expect(committed).toHaveLength(1);
+    expect(await Ball.countDocuments()).toBe(1);
+    expect((await snapshot()).latestSequence).toBe(1);
+  });
   it('isolates cycles and restores state on scheduler restart', async ()=>{
     const id = (await snapshot()).matchCycleId;
     await post('/predictions', pick).expect(200);
