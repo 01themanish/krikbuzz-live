@@ -178,6 +178,7 @@ export function useLive(user) {
           if (e.type === 'commentary') feed((prev)=>prev.map((b)=>b.seq === e.seq ? {
                 ...b,
                 commentary: e.commentary,
+                quotaLimited: e.quotaLimited,
                 commentaryStatus: e.commentaryStatus
               } : b));
           if (e.type === 'chat' && e.message.matchCycleId === cycle) chat((prev)=>[

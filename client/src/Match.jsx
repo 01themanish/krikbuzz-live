@@ -58,6 +58,7 @@ function Commentary(){
  return ()=>window.removeEventListener('scroll',reset)
  },[balls[0]?.seq])
  const [ai, setAi] = useState(false)
+ const latest = balls.find(ball => ball.commentaryStatus !== 'pending')
  useEffect(() => {
    if (!ai) return
    requestCommentary(true)
@@ -73,7 +74,9 @@ function Commentary(){
           <span>{ai?'On':'Off'}</span>
         </button>
       </div>
-      {ai && <small role="status">AI updates start with the next ball. A sparkle marks each AI line.</small>}
+      {ai && <small role="status">{latest?.quotaLimited
+        ? 'AI usage limit reached. Showing standard commentary until AI is available again.'
+        : 'AI updates start with the next ball. A sparkle marks each AI line.'}</small>}
  {!!updates&&<button className="btn float" onClick={()=>{top.current.scrollIntoView();count(0)}}>
         <ArrowUp size={16}/> New updates ({updates})</button>}
  {!balls.length&&<p className="empty">Waiting for the first delivery.</p>}

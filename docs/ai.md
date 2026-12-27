@@ -10,7 +10,9 @@ Redis stores one lease per interested hub, renewed every five seconds. Switching
 
 The simulator first commits MongoDB and immediately publishes the ball. Only then does it schedule the BullMQ line job keyed by sequence and, on the last delivery, an innings summary job. The worker builds a small set of factual sentence choices directly from the recorded event. Gemini selects a rendering through a JSON enum. The client adapter parses and verifies exact membership. This constrains all numbers, names and descriptions. Wording variation is limited by design.
 
-On provider failure BullMQ tries up to three times with exponential backoff starting at one second. The final attempt stores deterministic wording with source fallback. Missing provider configuration uses fallback immediately in development. Only a pending ball can transition to completed commentary. The worker publishes its patch against the original seq. Startup and 30-second scans repair pending balls and missing summaries even after queue loss.
+A Gemini 429 pauses background AI across workers via Redis. The next eligible delivery after 15 minutes for a daily quota response or one minute for other limits can try again. No requests are scheduled solely to probe for recovery.
+
+On other provider failures BullMQ tries up to three times with exponential backoff starting at one second. The final attempt stores deterministic wording with source fallback. Missing provider configuration uses fallback immediately in development. Only a pending ball can transition to completed commentary. The worker publishes its patch against the original seq. Startup and 30-second scans repair pending balls and missing summaries even after queue loss.
 
 Summary jobs replay the relevant cycle's stored outcomes through the same scoring function up to the target innings. The worker prepares total, leading batter and bowling figures, lets Gemini order them, then stores exactly three lines under a unique innings key. Previous match highlights remain accessible from the scorecard after rollover.
 

@@ -382,10 +382,16 @@ it('shares one Gemini call across opted-in guests and stops after the last disco
     toggle(first, false);
     await deliver('gemini');
     expect(generate).toHaveBeenCalledTimes(2);
+    generate.mockRejectedValueOnce(Object.assign(Error('quota'), {providerStatus:429,retrySeconds:900}));
+    await deliver('fallback');
+    await deliver('fallback');
+    expect(events.at(-1).quotaLimited).toBe(true);
+    expect(generate).toHaveBeenCalledTimes(3);
     second.socket.close();
     await active(false);
     await deliver('fallback');
-    expect(generate).toHaveBeenCalledTimes(2);
+    expect(events.at(-1).quotaLimited).toBe(false);
+    expect(generate).toHaveBeenCalledTimes(3);
   } finally {
     first.socket.close();
     second.socket.close();

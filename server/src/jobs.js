@@ -67,7 +67,11 @@ export function jobs(connection, publish, audience) {
         options[1] + ' ' + over + (overComplete ? ' from the over.' : ' so far this over.')
       ]);
     };
-    const { value, source } = await chooseLine(render, choices, requested, job);
+    const cooldown = name + ':quota';
+    const paused = requested && await connection.exists(cooldown);
+    const { value, source, retrySeconds } = await chooseLine(render, choices, requested && !paused, job);
+    if (retrySeconds) await connection.set(cooldown, '1', 'EX', retrySeconds);
+
     const { seq, matchCycleId, matchId, innings } = b;
     if (summary) {
       const result = await Summary.updateOne({
@@ -107,7 +111,8 @@ export function jobs(connection, publish, audience) {
         matchCycleId,
         seq,
         commentary: value,
-        commentaryStatus: source
+        commentaryStatus: source,
+        quotaLimited: Boolean(paused || retrySeconds)
       });
     }
   }

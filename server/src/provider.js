@@ -38,7 +38,13 @@ export function geminiClient({ GEMINI_API_KEY: key, GEMINI_MODEL: model }, reque
       })
     });
     if (!response.ok) {
-      throw Object.assign(Error('Gemini unavailable'), {providerStatus: response.status});
+      let retrySeconds;
+      if (response.status === 429) {
+        const body = await response.json().catch(() => null);
+        const daily = body?.error?.details?.some(d => d.violations?.some(v => /PerDay/i.test(v.quotaId)));
+        retrySeconds = daily ? 900 : 60;
+      }
+      throw Object.assign(Error('Gemini unavailable'), {providerStatus: response.status, retrySeconds});
     }
     const result = await response.json();
     const candidate = result.candidates?.[0];
@@ -65,6 +71,9 @@ export async function chooseLine(compose, choices, enabled, job) {
         source: 'gemini'
       };
     } catch (e) {
+      if (e.providerStatus === 429) {
+        return {source: 'fallback', value: choices[0], retrySeconds: e.retrySeconds || 60};
+      }
       if (job.attemptsMade + 1 < job.opts.attempts) throw e;
     }
   }
