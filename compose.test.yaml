@@ -1,0 +1,13 @@
+# Use together with docker-compose.yml under a dedicated Compose project name.
+name: krikbuzz-live-qa
+services:
+  mongo:
+    image: mongo:8
+    pull_policy: never
+    ports: !override
+      - "127.0.0.1:37187:27017"
+  redis:
+    image: redis:7
+    pull_policy: never
+    ports: !override
+      - "127.0.0.1:16387:6379"

@@ -1,0 +1,23 @@
+{
+  "name": "krikbuzz-live",
+  "private": true,
+  "workspaces": [
+    "server",
+    "client"
+  ],
+  "scripts": {
+    "dev": "concurrently -k 'npm run dev -w server' 'npm run dev -w client'",
+    "build": "npm run build -w client",
+    "test": "npm test -w server",
+    "start": "npm start -w server",
+    "format": "prettier --write \"client/src/**/*.{js,jsx,css}\" \"server/{src,tests,scripts}/**/*.js\"",
+    "test:core": "node --test server/tests/scoring.js"
+  },
+  "devDependencies": {
+    "concurrently": "^9.1.2",
+    "prettier": "^3.5.3"
+  },
+  "engines": {
+    "node": ">=22.12"
+  }
+}
