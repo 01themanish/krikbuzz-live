@@ -1,11 +1,17 @@
+import {History as HistoryIcon} from 'lucide-react'
+import {Link as ProfileLink} from 'react-router-dom'
 import {useState,useEffect,useRef} from 'react'
 import {Target,Trophy,Send,Mic,MessagesSquare,Sparkles,Trash2} from 'lucide-react'
 import {useAuth,useLiveData,SignIn,avatar,accuracy,time} from './common'
 import {api,path} from './live'
-export function History(){
+export function History({profileView=false}){
  const {profile}=useLiveData()
- return <section className="panel pad mt-4">
-      <h3>Prediction history</h3>{profile.history.length===0&&<p className="empty">Your over predictions will appear here.</p>}{profile.history.map(p=><div className="item between flex-wrap" key={p._id}>
+ return <section className={profileView?'panel pad profile-history':'panel pad mt-4'}>
+      <h3>{profileView && <HistoryIcon/>}Prediction history</h3>
+      {profile.history.length===0 && (profileView ? <div className="history-empty">
+        <p>Your predictions will appear here once you pick an over.</p>
+        <ProfileLink className="btn" to="/match/predictions">Make a prediction</ProfileLink>
+      </div> : <p className="empty">Your over predictions will appear here.</p>)}{profile.history.map(p=><div className="item between flex-wrap" key={p._id}>
         <div>Inn {p.innings} · Over {p.over}<small className="block">{new Date(p.createdAt).toLocaleString()}</small>
         </div>
         <span>{p.bucket} runs</span>

@@ -1,7 +1,7 @@
 import {startTransition,useState,useEffect,useContext} from 'react'
 import {createRoot} from 'react-dom/client'
 import {BrowserRouter,Routes,Route,NavLink,Link,Navigate,useLocation,useNavigate} from 'react-router-dom'
-import {Sun,Moon,ArrowRight,ArrowUpRight,Radio,Sparkles,Target,MessagesSquare,Eye,EyeOff,LogOut,ShieldCheck,X} from 'lucide-react'
+import {Sun,Moon,Settings2,Trophy,Medal,ArrowRight,ArrowUpRight,Radio,Sparkles,Target,MessagesSquare,Eye,EyeOff,LogOut,ShieldCheck,X} from 'lucide-react'
 import '@fontsource-variable/inter'
 import './style.css'
 import {api,path,useLive} from './live'
@@ -98,21 +98,33 @@ function Auth({signup}){
 function Profile(){
  const {user,leave}=useAuth(),{profile,board}=useLiveData(),{dark,toggle}=useContext(Theme)
  const rank=board.findIndex(x=>x._id===user._id)+1
- return <div className="wrap section">
-      <article className="panel pad">
-        <h2>{user.name}</h2>
-        <p>{user.email}</p>
- <p className="my-4">Lifetime points <b>{profile.stats?.points||0}</b> · Accuracy <b>{accuracy(profile.stats)}</b> · Match rank <b>{rank||'—'}</b>
-        </p>
- <div className="flex gap-3 flex-wrap">
-          <button className="outline" onClick={toggle}>{dark?'Dark':'Light'} theme</button>
-          <Alerts/>{user.role==='admin'&&<Link className="outline" to="/admin">
-            <ShieldCheck/>Admin</Link>}<button className="outline" onClick={leave}>
-            <LogOut/> Log out</button>
-        </div>
-      </article>
-      <History/>
-    </div>
+ return <div className="wrap section profile">
+   <section className="panel profile-summary">
+     <div className="identity">
+       {avatar(user.name)}
+       <div><h1>{user.name}</h1><p className="muted">{user.email}</p></div>
+     </div>
+     <dl className="profile-stats">
+       <div><dt><Trophy/>Lifetime points</dt><dd>{profile.stats?.points ?? 0}</dd></div>
+       <div><dt><Target/>Accuracy</dt><dd>{accuracy(profile.stats)}</dd></div>
+       <div><dt><Medal/>Match rank</dt><dd>{rank ? '#' + rank : '—'}</dd></div>
+     </dl>
+   </section>
+   <section className="panel pad preferences">
+     <h3><Settings2/>Preferences</h3>
+     <div className="preference">
+       <strong>Theme</strong>
+       <div role="group" aria-label="Theme" className="theme-options">
+         <button aria-pressed={!dark} onClick={()=>dark && toggle()}><Sun/>Light</button>
+         <button aria-pressed={dark} onClick={()=>!dark && toggle()}><Moon/>Dark</button>
+       </div>
+     </div>
+     <Alerts/>
+     {user.role==='admin' && <Link className="outline" to="/admin"><ShieldCheck/>Admin dashboard</Link>}
+     <button className="logout" onClick={leave}><LogOut/>Log out</button>
+   </section>
+   <History profileView/>
+ </div>
 }
 function Admin(){
  const {m}=useLiveData(),[stats,set]=useState(),[error,report]=useState(''),[busy,wait]=useState(false)

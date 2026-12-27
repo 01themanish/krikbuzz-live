@@ -20,8 +20,12 @@ export default function Alerts(){
  }
  }catch(e){report(e.message)}finally{wait(false)}
  }
- if(!available)return <small className="self-center">Wicket alerts unavailable on this device or build.</small>
- return <>
-      <button disabled={busy||sub===undefined} className="outline" onClick={toggle}>
-        <Bell/>{sub?'Disable':'Enable'} wicket alerts</button>{error&&<p role="alert">{error}</p>}</>
+ return <div className="preference">
+   <strong className="flex items-center gap-2"><Bell size={17}/>Wicket alerts</strong>
+   {available ? <button type="button" role="switch" aria-label="Wicket alerts"
+     aria-checked={Boolean(sub)} disabled={busy||sub===undefined} className="alert-switch" onClick={toggle}>
+     {busy?'Updating…':sub===undefined?'Checking…':sub?'On':'Off'}
+   </button> : <small>Unavailable</small>}
+   {error && <p role="alert">{error}</p>}
+ </div>
 }
