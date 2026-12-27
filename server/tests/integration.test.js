@@ -1,3 +1,4 @@
+import { jobs } from '../src/jobs.js';
 import {connectBus} from '../src/bus.js';
 import { beforeAll, afterAll, beforeEach, describe, it, expect, vi } from 'vitest';
 import http from 'node:http';
@@ -7,14 +8,18 @@ import request from 'supertest';
 import WebSocket from 'ws';
 import Redis from 'ioredis';
 import mongoose from 'mongoose';
-import { env } from '../src/config.js';
+
 import { appFor } from '../src/app.js';
-import { connect, Match, Ball, Prediction, Chat, User } from '../src/models.js';
+import { connect, Match, Ball, Prediction, Chat, User, Summary } from '../src/models.js';
 import { initialize, simulator, snapshot } from '../src/simulator.js';
 import { hub } from '../src/hub.js';
 import { settle } from '../src/predictions.js';
 import { generate } from '../src/gemini.js';
 import { unavailable } from '../src/facts.js';
+vi.mock('../src/config.js', async importOriginal => ({
+  ...await importOriginal(),
+  aiEnabled: false
+}));
 vi.mock('../src/gemini.js', ()=>({
     generate: vi.fn()
   }));
@@ -290,3 +295,31 @@ it('fans out across two hubs, isolates unrelated channels and replays after reco
     second.close();
   }
 });
+
+it('recovers missing BullMQ jobs and stores exactly three highlights per innings', async () => {
+  // Simulate a restart between the MongoDB commit and the initial enqueue.
+  const deliveries = [];
+  for (let i = 0; i < 10; i++) deliveries.push(await tick(true, 'W'));
+  deliveries.push(await tick(true, 'Wd'));
+  const queueRedis = new Redis(process.env.TEST_REDIS_URL, {maxRetriesPerRequest: null});
+  const events = [];
+  const worker = jobs(queueRedis, e => events.push(e));
+  try {
+    await vi.waitFor(async () => {
+      expect(await Ball.countDocuments({commentaryStatus:'pending'})).toBe(0);
+      expect(await Summary.countDocuments({matchCycleId: deliveries[0].matchCycleId})).toBe(2);
+      expect(events.filter(e => e.type === 'commentary')).toHaveLength(deliveries.length);
+      expect(events.filter(e => e.type === 'innings_summary')).toHaveLength(2);
+    }, {timeout: 5000});
+    const summaries = await Summary.find({matchCycleId: deliveries[0].matchCycleId}).sort({innings:1});
+    for (const s of summaries) expect(s.highlights).toHaveLength(3);
+    expect(summaries[0].highlights.join(' ')).toContain('0/10');
+    expect(summaries[1].highlights.join(' ')).toContain('1/0');
+    const lines = events.filter(e => e.type === 'commentary');
+    expect(lines.map(e => e.seq).sort((a,b) => a-b)).toEqual(deliveries.map(b => b.seq));
+    for (const e of lines) expect(e.commentaryStatus).toBe('fallback');
+  } finally {
+    await worker.close();
+    queueRedis.disconnect();
+  }
+}, 12000);

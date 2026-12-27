@@ -1,5 +1,6 @@
 import { chooseLine } from './provider.js';
 import { Queue, Worker } from 'bullmq';
+import mongoose from 'mongoose';
 import { Ball, Summary } from './models.js';
 import { fresh, play, current } from './scoring.js';
 import { lines, highlights } from './facts.js';
@@ -7,7 +8,7 @@ import { compose } from './ai.js';
 import { aiEnabled } from './config.js';
 
 export function jobs(connection, publish) {
-  const name = 'krik-commentary';
+  const name = 'krik-commentary-' + encodeURIComponent(mongoose.connection.name);
   const queue = new Queue(name, {
     connection
   });
