@@ -250,3 +250,36 @@ test('provider refuses changed figures and keeps user text outside system instru
   });
   await assert.rejects(client('verified facts', {text:'untrusted'}, ['4 runs']), /Invalid/);
 });
+
+import {moderate, moderationFailure} from '../src/moderation.js';
+
+test('chat retries temporary errors once and respects the second verdict', async () => {
+  for (const verdict of ['safe', 'abuse']) {
+    const deadlines = [];
+    const generate = async (_, data, labels, deadline) => {
+      assert.equal(data.text, 'hello bro');
+      assert.ok(labels.includes(verdict));
+      deadlines.push(deadline);
+      if (deadlines.length === 1) throw new DOMException('slow', 'TimeoutError');
+      return verdict;
+    };
+    assert.equal(await moderate(generate, 'hello bro'), verdict);
+    assert.deepEqual(deadlines, [8000, 4500]);
+  }
+});
+
+test('chat stops on quota or persistent outages without approving the message', async () => {
+  for (const status of [429, 403, 503]) {
+    let calls = 0;
+    const generate = geminiClient({GEMINI_API_KEY:'mock', GEMINI_MODEL:'mock'}, async () => {
+      calls++;
+      return new Response(null, {status});
+    });
+    await assert.rejects(moderate(generate, 'hello bro'), error => {
+      assert.equal(error.providerStatus, status);
+      if (status === 429) assert.match(moderationFailure(error), /quota/);
+      return true;
+    });
+    assert.equal(calls, status === 503 ? 2 : 1);
+  }
+});

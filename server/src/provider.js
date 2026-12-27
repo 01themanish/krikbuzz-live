@@ -1,6 +1,6 @@
 
 export function geminiClient({ GEMINI_API_KEY: key, GEMINI_MODEL: model }, request = fetch, timeout = 8000) {
-  return async function generate(instruction, data, choices) {
+  return async function generate(instruction, data, choices, deadline = timeout) {
     if (!key || !model) throw Error('Gemini unavailable');
     const response = await request('https://generativelanguage.googleapis.com/v1beta/models/' + encodeURIComponent(model) + ':generateContent', {
       method: 'POST',
@@ -8,7 +8,7 @@ export function geminiClient({ GEMINI_API_KEY: key, GEMINI_MODEL: model }, reque
         'x-goog-api-key': key,
         'content-type': 'application/json'
       },
-      signal: AbortSignal.timeout(timeout),
+      signal: AbortSignal.timeout(deadline),
       body: JSON.stringify({
         systemInstruction: {
           parts: [
@@ -37,7 +37,9 @@ export function geminiClient({ GEMINI_API_KEY: key, GEMINI_MODEL: model }, reque
         }
       })
     });
-    if (!response.ok) throw Error('Gemini unavailable');
+    if (!response.ok) {
+      throw Object.assign(Error('Gemini unavailable'), {providerStatus: response.status});
+    }
     const result = await response.json();
     const candidate = result.candidates?.[0];
     if ((result.promptFeedback?.blockReason === 'SAFETY' || candidate?.finishReason === 'SAFETY') && choices.includes('unsafe')) return 'unsafe';
