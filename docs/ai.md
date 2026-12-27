@@ -4,6 +4,10 @@ The server calls Google's generateContent endpoint with the model ID provided by
 
 ## Commentary and highlights
 
+Commentary starts in standard mode for everyone. On the commentary tab, guests and signed-in fans can send a WebSocket message `{"type":"ai_commentary","enabled":true}`. The browser restores the choice on reconnect and revokes it on leaving the tab. Refresh starts a new session with AI off. Standard text is computed from the ball and available immediately, even when another fan requests AI.
+
+Redis stores one lease per interested hub, renewed every five seconds. Switching off or closing the last socket removes the lease. A crashed hub expires after 15 seconds. Each BullMQ attempt checks for a current lease covering the delivery before spending Gemini quota, including innings highlights. Without demand the same jobs store factual fallback text. Finished balls are never regenerated on opt-in. In-flight requests can finish. Chat moderation and Ask are independent. This trades unconditional AI generation for lower usage. Anyone with a valid public subscription can keep demand active.
+
 The simulator first commits MongoDB and immediately publishes the ball. Only then does it schedule the BullMQ line job keyed by sequence and, on the last delivery, an innings summary job. The worker builds a small set of factual sentence choices directly from the recorded event. Gemini selects a rendering through a JSON enum. The client adapter parses and verifies exact membership. This constrains all numbers, names and descriptions. Wording variation is limited by design.
 
 On provider failure BullMQ tries up to three times with exponential backoff starting at one second. The final attempt stores deterministic wording with source fallback. Missing provider configuration uses fallback immediately in development. Only a pending ball can transition to completed commentary. The worker publishes its patch against the original seq. Startup and 30-second scans repair pending balls and missing summaries even after queue loss.

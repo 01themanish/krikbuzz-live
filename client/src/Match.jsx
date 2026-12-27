@@ -2,7 +2,7 @@ import {api,path} from './live'
 import {useState,useRef,useEffect} from 'react'
 import {Link,useParams,Navigate} from 'react-router-dom'
 import {BarChart,Bar,ResponsiveContainer,Tooltip,XAxis,YAxis} from 'recharts'
-import {ArrowUp,Radio} from 'lucide-react'
+import {ArrowUp,Radio,Sparkles} from 'lucide-react'
 import {Flag,Connection,Loading,Result,useLiveData,overs,rate,time} from './common'
 import {Predictions,Board,Chat,Ask} from './Panels'
 function Score(){
@@ -50,16 +50,30 @@ function Score(){
  </>
 }
 function Commentary(){
- const {balls}=useLiveData(),top=useRef(),[updates,count]=useState(0)
+ const {balls,requestCommentary}=useLiveData(),top=useRef(),[updates,count]=useState(0)
  useEffect(()=>{
  if(top.current?.getBoundingClientRect().top<0)count(n=>n+1)
  const reset=()=>{if(top.current?.getBoundingClientRect().top>=0)count(0)}
  window.addEventListener('scroll',reset)
  return ()=>window.removeEventListener('scroll',reset)
  },[balls[0]?.seq])
+ const [ai, setAi] = useState(false)
+ useEffect(() => {
+   if (!ai) return
+   requestCommentary(true)
+   return () => requestCommentary(false)
+ }, [ai, requestCommentary])
  return <section className="panel pad" ref={top}>
-      <h3 className="flex items-center gap-2">
-        <Radio size={18}/> Ball by ball</h3>
+      <div className="between flex-wrap">
+        <h3><Radio size={18}/> Ball by ball</h3>
+        <button className="ai-option" role="switch" aria-checked={ai}
+          aria-label="AI commentary" onClick={()=>setAi(value=>!value)}>
+          <Sparkles size={16}/> AI commentary
+          <span className="ai-track" aria-hidden="true"/>
+          <span>{ai?'On':'Off'}</span>
+        </button>
+      </div>
+      {ai && <small role="status">AI updates start with the next ball. A sparkle marks each AI line.</small>}
  {!!updates&&<button className="btn float" onClick={()=>{top.current.scrollIntoView();count(0)}}>
         <ArrowUp size={16}/> New updates ({updates})</button>}
  {!balls.length&&<p className="empty">Waiting for the first delivery.</p>}
@@ -72,7 +86,8 @@ function Commentary(){
           <div className="between">
             <b>{b.bowler} to {b.batsman}</b>
             <small>{time(b.timestamp)}</small></div>
-          <p>{b.commentary||(b.isWicket?'Wicket!':b.totalRuns+' run(s)')}</p>{b.commentaryStatus==='gemini'&&<small>AI commentary</small>}</div>
+          <p>{ai && b.commentaryStatus==='gemini' ? <><Sparkles className="ai-line" aria-label="AI commentary" size={14}/>{b.commentary}</> :
+            b.standardCommentary || (b.isWicket?'Wicket!':b.totalRuns+' run(s)')}</p></div>
       </article>)}</section>
 }
 function Table({headers,children}){

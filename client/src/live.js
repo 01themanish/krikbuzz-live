@@ -1,6 +1,6 @@
 import axios from 'axios';
 import { get, set } from 'idb-keyval';
-import { useEffect, useState, useRef } from 'react';
+import { useEffect, useState, useRef, useCallback } from 'react';
 const url = import.meta.env.VITE_API_URL || 'http://localhost:5000/api';
 const wsURL = import.meta.env.VITE_WS_URL || url.replace(/^http/, 'ws').replace(/\/api\/?$/, '/ws');
 if (import.meta.env.PROD && location.protocol === 'https:' && (!url.startsWith('https://') || !wsURL.startsWith('wss://'))) {
@@ -31,6 +31,15 @@ export function useLive(user) {
     history: []
   }), [status, connection] = useState('Connecting'), [error, problem] = useState('');
   const refresh = useRef(()=>{});
+  const stream = useRef(null);
+  const optedIn = useRef(false);
+  const requestCommentary = useCallback(enabled => {
+    optedIn.current = enabled;
+    const ws = stream.current;
+    if (ws?.readyState === WebSocket.OPEN) {
+      ws.send(JSON.stringify({type: 'ai_commentary', enabled}));
+    }
+  }, []);
   useEffect(()=>{
     let stopped = false, socket, timer, delay = 500, last = 0, cycle, initial = true, version = 0;
     personal({
@@ -85,6 +94,10 @@ export function useLive(user) {
         save(data);
         const ws = socket = new WebSocket(wsURL + '?matchId=demo&since=' + last);
         let ready = false, pending = [], syncing = false;
+        stream.current = ws;
+        ws.onopen = () => {
+          if (active() && optedIn.current) requestCommentary(true);
+        };
         function active() {
           return !stopped && socket === ws && ws.readyState === 1;
         }
@@ -228,6 +241,7 @@ export function useLive(user) {
     profile,
     status,
     error,
+    requestCommentary,
     refresh: ()=>refresh.current(),
     clear: ()=>problem('')
   };

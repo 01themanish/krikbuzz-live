@@ -167,3 +167,11 @@ nav{width:auto;order:0;gap:26px}nav a{padding-block:25px}
  .profile-stats dd{font-size:1.15rem}
  .theme-options button{padding:0 9px}
 }
+
+.ai-option{display:inline-flex;align-items:center;gap:7px;min-height:42px;font-size:.82rem;font-weight:600;color:var(--muted)}
+.ai-option svg,.ai-line{color:var(--accent)}
+.ai-track{display:flex;align-items:center;background:var(--muted);width:34px;height:20px;padding:3px;border-radius:12px}
+.ai-track::before{content:"";background:var(--surface);width:14px;height:14px;border-radius:50%}
+.ai-option[aria-checked=true]{color:var(--accent)}
+.ai-option[aria-checked=true] .ai-track{background:var(--accent);justify-content:flex-end}
+.ai-line{display:inline;vertical-align:-1px;margin-right:5px}

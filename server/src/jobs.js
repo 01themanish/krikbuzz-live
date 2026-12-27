@@ -7,7 +7,7 @@ import { lines, highlights } from './facts.js';
 import { compose } from './ai.js';
 import { aiEnabled } from './config.js';
 
-export function jobs(connection, publish) {
+export function jobs(connection, publish, audience) {
   const name = 'krik-commentary-' + encodeURIComponent(mongoose.connection.name);
   const queue = new Queue(name, {
     connection
@@ -57,7 +57,17 @@ export function jobs(connection, publish) {
       if (b.commentaryStatus !== 'pending') return;
       choices = lines(b);
     }
-    const { value, source } = await chooseLine(compose, choices, aiEnabled, job);
+    // Recheck for every retry, including jobs repaired after a restart.
+    const requested = aiEnabled && await audience?.requested(b.timestamp);
+    const render = summary ? compose : options => {
+      const {runs, wickets, overRuns, overComplete} = b.scoreSnapshot;
+      const over = overRuns + (overRuns === 1 ? ' run' : ' runs');
+      return compose([
+        options[0] + ' The score is now ' + runs + '/' + wickets + '.',
+        options[1] + ' ' + over + (overComplete ? ' from the over.' : ' so far this over.')
+      ]);
+    };
+    const { value, source } = await chooseLine(render, choices, requested, job);
     const { seq, matchCycleId, matchId, innings } = b;
     if (summary) {
       const result = await Summary.updateOne({

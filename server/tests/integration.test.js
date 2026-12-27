@@ -1,3 +1,4 @@
+import { commentaryAudience } from '../src/audience.js';
 import { jobs } from '../src/jobs.js';
 import {connectBus} from '../src/bus.js';
 import { beforeAll, afterAll, beforeEach, describe, it, expect, vi } from 'vitest';
@@ -18,7 +19,7 @@ import { generate } from '../src/gemini.js';
 import { unavailable } from '../src/facts.js';
 vi.mock('../src/config.js', async importOriginal => ({
   ...await importOriginal(),
-  aiEnabled: false
+  aiEnabled: true
 }));
 vi.mock('../src/gemini.js', ()=>({
     generate: vi.fn()
@@ -64,7 +65,7 @@ beforeAll(async ()=>{
   publish = event => broadcast(event);
   // Tests reset the delivery sequence, so each fixture needs a fresh deduplication cache.
   resetHub = () => {
-    const sockets = hub(server);
+    const sockets = hub(server, commentaryAudience(redis, db));
     broadcast = sockets.broadcast;
     wsServer = sockets.wss;
   };
@@ -349,3 +350,46 @@ it('recovers missing BullMQ jobs and stores exactly three highlights per innings
     queueRedis.disconnect();
   }
 }, 12000);
+
+it('shares one Gemini call across opted-in guests and stops after the last disconnect', async () => {
+  const queueRedis = new Redis(process.env.TEST_REDIS_URL, {maxRetriesPerRequest: null});
+  const remote = commentaryAudience(redis, db);
+  const events = [];
+  const worker = jobs(queueRedis, event => events.push(event), remote);
+  const first = await watch(), second = await watch();
+  const toggle = (fan, enabled) => fan.socket.send(JSON.stringify({type:'ai_commentary', enabled}));
+  const active = value => vi.waitFor(async () => {
+    expect(await remote.requested(new Date())).toBe(value);
+  });
+  async function deliver(expected) {
+    const ball = await tick(true, '1');
+    await worker.enqueue(ball);
+    await vi.waitFor(() => {
+      expect(events.find(e => e.seq === ball.seq)?.commentaryStatus).toBe(expected);
+    }, {timeout:3000});
+  }
+  try {
+    generate.mockClear();
+    await deliver('fallback');
+    expect(generate).not.toHaveBeenCalled();
+    toggle(first, true);
+    toggle(second, true);
+    await active(true);
+    expect(await remote.requested(new Date(0))).toBe(false);
+    await deliver('gemini');
+    expect(generate).toHaveBeenCalledTimes(1);
+    expect(events.at(-1).commentary).toContain('2/0');
+    toggle(first, false);
+    await deliver('gemini');
+    expect(generate).toHaveBeenCalledTimes(2);
+    second.socket.close();
+    await active(false);
+    await deliver('fallback');
+    expect(generate).toHaveBeenCalledTimes(2);
+  } finally {
+    first.socket.close();
+    second.socket.close();
+    await worker.close();
+    queueRedis.disconnect();
+  }
+}, 15000);

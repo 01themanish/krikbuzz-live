@@ -1,3 +1,4 @@
+import {commentaryAudience} from './audience.js';
 import {connectBus} from './bus.js';
 import http from 'node:http';
 import Redis from 'ioredis';
@@ -22,10 +23,11 @@ for (const client of [
   queueRedis
 ])client.on('error', (e)=>console.error('Redis', e.name));
 const server = http.createServer();
-const { wss, broadcast } = hub(server);
+const audience = commentaryAudience(redis, mongoose.connection.name);
+const { wss, broadcast } = hub(server, audience);
 const bus = await connectBus(redis, 'krik:' + mongoose.connection.name + ':demo', broadcast);
 const {publish} = bus;
-const workers = jobs(queueRedis, publish);
+const workers = jobs(queueRedis, publish, audience);
 const tick = simulator(publish, workers.enqueue, notify);
 server.on('request', appFor({
   redis,

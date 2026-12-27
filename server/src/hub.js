@@ -4,7 +4,7 @@ import { Ball } from './models.js';
 import { snapshot, wire } from './simulator.js';
 import { env } from './config.js';
 
-export function hub(server) {
+export function hub(server, audience) {
   const wss = new WebSocketServer({
     server,
     path: '/ws',
@@ -33,6 +33,7 @@ export function hub(server) {
     ws.matchId = query.get('matchId');
     ws.last = Number(query.get('since') ?? 0);
     if (ws.matchId !== 'demo' || !Number.isSafeInteger(ws.last) || ws.last < 0 || req.headers.origin && req.headers.origin !== env.CLIENT_URL) return ws.close(1008, 'Invalid subscription');
+    audience?.attach(ws);
     ws.alive = true;
     ws.on('pong', ()=>ws.alive = true);
     resume(ws);

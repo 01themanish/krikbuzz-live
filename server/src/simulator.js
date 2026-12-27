@@ -1,3 +1,4 @@
+import { lines } from './facts.js';
 import mongoose from 'mongoose';
 import { Ball, Match } from './models.js';
 import { fresh, play } from './scoring.js';
@@ -9,6 +10,7 @@ export const demo = {
 export const snapshot = ()=>Match.findOne(demo).select('-revision -nextAt -_id -__v').lean();
 export const wire = (b)=>({
     ...b,
+    standardCommentary: lines(b)[0],
     type: 'ball',
     runs: b.totalRuns
   });

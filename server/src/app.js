@@ -81,7 +81,7 @@ export function appFor({ redis, publish, tick, clients }) {
     res.json({
       matchCycleId: m.matchCycleId,
       latestSequence: m.latestSequence,
-      balls,
+      balls: balls.map(wire),
       messages: messages.reverse(),
       summaries
     });
