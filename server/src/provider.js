@@ -41,7 +41,15 @@ export function geminiClient({ GEMINI_API_KEY: key, GEMINI_MODEL: model }, reque
     const result = await response.json();
     const candidate = result.candidates?.[0];
     if ((result.promptFeedback?.blockReason === 'SAFETY' || candidate?.finishReason === 'SAFETY') && choices.includes('unsafe')) return 'unsafe';
-    const choice = JSON.parse(candidate?.content?.parts?.at(-1)?.text);
+    // Never accept partial JSON, even if a truncated response happens to end with "safe".
+    if (result.promptFeedback?.blockReason || candidate?.finishReason !== 'STOP') {
+      throw Error('Incomplete Gemini response');
+    }
+    const parts = candidate.content?.parts?.filter(part => !part.thought);
+    if (!parts?.length || parts.some(part => typeof part.text !== 'string')) {
+      throw Error('Missing Gemini answer');
+    }
+    const choice = JSON.parse(parts.map(part => part.text).join(''));
     if (!choices.includes(choice)) throw Error('Invalid response');
     return choice;
   };
