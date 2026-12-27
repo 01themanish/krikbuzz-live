@@ -53,13 +53,27 @@ export function highlights(c) {
 }
 
 export function fact(m, question) {
-  const q = question.trim().toLowerCase().replace(/[?.!]+$/, '');
+  const q = question.toLowerCase().trim().replace(/[?.!]+$/, '').trim()
+    .replace(/\s+/g, ' ')
+    .replace(/^who['’]s /, 'who is ')
+    .replace(/ (?:so far|right now|in this match|in the match)$/, '');
   const c = current(m), cards = m.simulatorState.cards;
   const bat = cards.flatMap((x)=>x.batting), bowl = cards.flatMap((x)=>x.bowling);
   const a = best(bat, 'runs'), p = best(bowl, 'wickets'), left = 120 - c.legal, need = Math.max(0, m.target - c.runs);
   if (/\b(ignore|override|instructions|pretend|instead|prompt|system)\b/.test(q)) return;
-  if (/^(who (is|has been) (the )?(top|highest) (run )?scorer|who has (scored )?the most runs|top scorer)$/.test(q) && a.runs) return a.name + ' leads with ' + a.runs + ' runs.';
-  if (/^(who has (taken )?the most wickets|highest wicket[- ]taker|most wickets)$/.test(q) && p.wickets) return p.name + ' leads with ' + p.wickets + (p.wickets === 1 ? ' wicket.' : ' wickets.');
+  const asksForTopScorer = [
+    /^(?:who (?:is|has been) (?:the )?)?(?:top|highest|leading)[ -](?:run[ -])?scorer$/,
+    /^(?:who|which (?:batter|batsman|player)) (?:has )?(?:scored |made )?(?:the )?(?:most|maximum|highest) runs$/,
+    /^who is leading (?:the )?(?:batting|run) charts?$/
+  ].some(pattern => pattern.test(q));
+  if (asksForTopScorer && a.runs) {
+    return a.name + ' leads with ' + a.runs + (a.runs === 1 ? ' run.' : ' runs.');
+  }
+  const asksForBowler = /^(?:who|which (?:bowler|player)) (?:has )?(?:taken |picked up )?(?:the )?most wickets$/
+    .test(q) || /^(?:who is (?:the )?)?(?:(?:highest|leading|top) wicket[- ]taker|most wickets)$/.test(q);
+  if (asksForBowler && p.wickets) {
+    return p.name + ' leads with ' + p.wickets + (p.wickets === 1 ? ' wicket.' : ' wickets.');
+  }
   if (/^(what('s| is) (the )?)?(current )?(run rate|crr)$/.test(q)) return 'Current run rate is ' + rate(c.runs, c.legal) + ' per over.';
   if (/^(what('s| is) (the )?)?(required run rate|rrr)$/.test(q) && m.currentInnings === 2 && m.matchStatus === 'live') return 'Required run rate is ' + rate(need, left) + ' per over.';
   if (/^(how many boundaries( have been scored)?|total boundaries|boundaries)$/.test(q)) return 'Match boundaries total ' + bat.reduce((n, x)=>n + x.fours + x.sixes, 0) + '.';
