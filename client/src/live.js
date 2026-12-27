@@ -18,7 +18,11 @@ api.interceptors.request.use((c)=>{
   return c;
 });
 api.interceptors.response.use((r)=>r, (e)=>{
-  if (e.response?.status === 401 && !e.config.url.includes('/auth/')) window.dispatchEvent(new Event('expired'));
+  const token = localStorage.getItem('token');
+  if (token && e.response?.status === 401 && !e.config.url.includes('/auth/') &&
+      e.config.headers.Authorization === 'Bearer ' + token) {
+    window.dispatchEvent(new Event('expired'));
+  }
   throw new Error(e.response?.data?.error || 'Network unavailable. Please retry.');
 });
 

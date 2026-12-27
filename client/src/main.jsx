@@ -1,4 +1,4 @@
-import {useState,useEffect,useContext} from 'react'
+import {startTransition,useState,useEffect,useContext} from 'react'
 import {createRoot} from 'react-dom/client'
 import {BrowserRouter,Routes,Route,NavLink,Link,Navigate,useLocation,useNavigate} from 'react-router-dom'
 import {Sun,Moon,ArrowRight,ArrowUpRight,Radio,Sparkles,Target,MessagesSquare,Eye,EyeOff,LogOut,ShieldCheck,X} from 'lucide-react'
@@ -134,7 +134,14 @@ function App(){
  const [user,setUser]=useState(()=>{try{return JSON.parse(localStorage.getItem('fan')||'null')}catch{return null}}),[notice,tell]=useState(''),[dark,theme]=useState(()=>localStorage.theme?localStorage.theme==='dark':matchMedia('(prefers-color-scheme: dark)').matches)
  const data=useLive(user),navigate=useNavigate()
  function leave(expired=false){
- localStorage.removeItem('fan');localStorage.removeItem('token');setUser(null);tell(expired?'Session expired. Please log in.':'Logged out.');navigate(expired?'/login':'/')
+ localStorage.removeItem('fan')
+ localStorage.removeItem('token')
+ // Keep the router and the protected route guard in the same render.
+ startTransition(() => {
+   navigate(expired ? '/login' : '/', {replace:true})
+   setUser(null)
+   tell(expired ? 'Session expired. Please log in.' : 'Logged out.')
+ })
  }
  useEffect(()=>{const fn=()=>leave(true);window.addEventListener('expired',fn);return ()=>window.removeEventListener('expired',fn)},[])
  useEffect(()=>{document.documentElement.classList.toggle('dark',dark)},[dark])
