@@ -1,3 +1,4 @@
+import {connectBus} from './bus.js';
 import http from 'node:http';
 import Redis from 'ioredis';
 import mongoose from 'mongoose';
@@ -13,29 +14,17 @@ await initialize();
 const redis = new Redis(env.REDIS_URL, {
   maxRetriesPerRequest: 1
 });
-const sub = redis.duplicate(), queueRedis = redis.duplicate({
+const queueRedis = redis.duplicate({
   maxRetriesPerRequest: null
 });
 for (const client of [
   redis,
-  sub,
   queueRedis
 ])client.on('error', (e)=>console.error('Redis', e.name));
 const server = http.createServer();
 const { wss, broadcast } = hub(server);
-const channel = 'krik:demo';
-function publish(event) {
-  broadcast(event);
-  redis.publish(channel, JSON.stringify(event)).catch((e)=>console.error('Publish', e.name));
-}
-sub.on('message', (_, raw)=>{
-  try {
-    broadcast(JSON.parse(raw));
-  } catch  {
-    console.error('Invalid event');
-  }
-});
-await sub.subscribe(channel);
+const bus = await connectBus(redis, 'krik:' + mongoose.connection.name + ':demo', broadcast);
+const {publish} = bus;
 const workers = jobs(queueRedis, publish);
 const tick = simulator(publish, workers.enqueue, notify);
 server.on('request', appFor({
@@ -67,10 +56,10 @@ for (const signal of [
   wss.close();
   server.close();
   await workers.close();
+  bus.close();
   await mongoose.disconnect();
   for (const client of [
     redis,
-    sub,
     queueRedis
   ])client.disconnect();
 });

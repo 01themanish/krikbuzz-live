@@ -1,3 +1,4 @@
+import {connectBus} from '../src/bus.js';
 import { beforeAll, afterAll, beforeEach, describe, it, expect, vi } from 'vitest';
 import http from 'node:http';
 import { once } from 'node:events';
@@ -27,8 +28,8 @@ const creds = {
 };
 const enqueue = vi.fn(async ()=>{});
 const post = (route, data, auth = token)=>request(app).post(base + route).set('Authorization', 'Bearer ' + auth).send(data);
-async function watch(since = 0) {
-  const socket = new WebSocket(url + '?matchId=demo&since=' + since);
+async function watch(since = 0, address = url) {
+  const socket = new WebSocket(address + '?matchId=demo&since=' + since);
   const events = [];
   socket.on('message', (data)=>events.push({
       ...JSON.parse(data),
@@ -250,4 +251,42 @@ describe('chat and grounded answers', ()=>{
       question: 'What is the current run rate?'
     })).body.answer).toContain('24');
   });
+});
+
+it('fans out across two hubs, isolates unrelated channels and replays after reconnect', async () => {
+  const second = http.createServer();
+  const remote = hub(second);
+  const channel = 'test:' + db;
+  const peers = [];
+  const buses = [];
+  try {
+    second.listen(0, '127.0.0.1');
+    await once(second, 'listening');
+    const address = 'ws://127.0.0.1:' + second.address().port + '/ws';
+    buses.push(await connectBus(redis, channel, publish));
+    buses.push(await connectBus(redis, channel, remote.broadcast));
+    const firstTick = simulator(buses[0].publish, enqueue, async () => {});
+    const secondTick = simulator(buses[1].publish, enqueue, async () => {});
+    peers.push(await watch(), await watch(0, address));
+    await redis.publish(redis.options.db + ':' + channel + ':other', JSON.stringify({type:'chat', matchId:'demo', message:{_id:'other'}}));
+    const first = await firstTick(true, '4');
+    await vi.waitFor(() => expect(peers[1].balls()).toHaveLength(1));
+    expect(peers[1].balls()[0].received - Date.parse(first.timestamp)).toBeLessThan(1000);
+    peers[1].socket.close();
+    await once(peers[1].socket, 'close');
+    await firstTick(true, 'Wd');
+    await firstTick(true, '1');
+    peers.push(await watch(first.seq, address));
+    await secondTick(true, '6');
+    await vi.waitFor(() => expect(peers[0].balls()).toHaveLength(4));
+    expect(peers[0].balls().map(b => b.seq)).toEqual([1, 2, 3, 4]);
+    expect(peers[2].balls().map(b => b.seq)).toEqual([2, 3, 4]);
+    expect(peers.flatMap(p => p.events).some(e => e.type === 'chat')).toBe(false);
+  } finally {
+    for (const peer of peers) peer.socket.terminate();
+    for (const bus of buses) bus.close();
+    for (const socket of remote.wss.clients) socket.terminate();
+    remote.wss.close();
+    second.close();
+  }
 });
